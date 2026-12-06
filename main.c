@@ -44,8 +44,10 @@
  */
 
 #include <stdio.h>
+#include <stdbool.h>
 
 #include "pico/stdlib.h"
+#include "pico/stdio_usb.h"
 
 #include "dcc_rx.h"
 #include "dcc_decode.h"
@@ -64,6 +66,7 @@
  *
  * メインループは以下の順序で動作する。
  *
+ * 0. USB CDC 接続検知（接続時にメインメニュー表示）
  * 1. キー入力取得
  * 2. DCCエッジ取得
  * 3. Bit変換
@@ -77,6 +80,8 @@
  */
 int main(void)
 {
+    bool usb_connected_prev = false;
+
     /**
      * USB CDC初期化
      *
@@ -99,9 +104,6 @@ int main(void)
         PICO_DEFAULT_LED_PIN,
         1);
 
-    printf("\r\n");
-    printf("DCC Packet Monitor\r\n");
-
     /**
      * 受信系初期化
      */
@@ -119,14 +121,25 @@ int main(void)
      */
     monitor_config_init();
 
-    printf("\r\n");
-    printf("DCCパケットモニタ\r\n");
-    printf("ENTERでメニュー表示\r\n");
-
     while (true)
     {
         int ch;
         DCC_PACKET packet;
+
+        /**
+         * USB CDC 接続状態の変化を検知し、
+         * 接続された瞬間にメインメニューを表示する。
+         */
+        bool usb_connected = stdio_usb_connected();
+
+        if (usb_connected && !usb_connected_prev)
+        {
+            /* ターミナルオープン直後の受信準備待ち */
+            sleep_ms(50);
+            menu_show_main();
+        }
+
+        usb_connected_prev = usb_connected;
 
         /**
          * コンソール入力取得
